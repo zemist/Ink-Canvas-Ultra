@@ -541,7 +541,7 @@
 
                                         Foreground="{DynamicResource PopupWindowForeground}"
 
-                                        Text="自动检查更新" />
+                                        Text="自动检查更新（教学定制版）" />
 
                                 </ikw:SimpleStackPanel>
 
@@ -561,7 +561,7 @@
 
                                             Foreground="{DynamicResource SettingsPageAnnotationForeground}"
 
-                                            Text="# 开启 自动检查更新 后，将在软件启动时检查版本号，若版本号落后则会尝试从 Github 下载最新版安装包，安装新版本后会自动删除安装包。更新代理设置文本框放空即为直接裸连 Github。"
+                                            Text="# 开启 自动检查更新 后，将在软件启动时检查版本号，若版本号落后则会尝试从 GitHub 的 zemist/Ink-Canvas-Ultra 发布页下载定制版安装包，安装新版本后会自动删除安装包。更新代理设置文本框放空即为直接裸连 Github。"
 
                                             TextWrapping="Wrap" />
 

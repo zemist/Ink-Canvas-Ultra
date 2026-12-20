@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 
 [assembly: AssemblyTitle("Ink Canvas Ultra")]
-[assembly: AssemblyDescription("")]
+[assembly: AssemblyDescription("教学定制版 · zemist")]
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyCompany("muqiu-pika")]
 [assembly: AssemblyProduct("Ink Canvas Ultra")]
@@ -27,6 +27,6 @@ using System.Windows;
                                               // app, or any theme specific resource dictionaries)
 )]
 
-[assembly: AssemblyVersion("26.12.1.0")]
-[assembly: AssemblyFileVersion("26.12.1.0")]
+[assembly: AssemblyVersion("26.12.1.1")]
+[assembly: AssemblyFileVersion("26.12.1.1")]
 

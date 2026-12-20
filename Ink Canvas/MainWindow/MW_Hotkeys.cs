@@ -232,51 +232,55 @@ namespace Ink_Canvas
                 }));
                 await Task.Delay(300);
 
-                // 创建WPF Image控件
-                var image = new Image
-                {
-                    Source = imageSource,
-                    Stretch = Stretch.Uniform
-                };
-                RenderOptimizationHelper.EnableHighQualityCaching(image);
-
-                string timestamp = "paste_" + DateTime.Now.ToString("yyyyMMdd_HH_mm_ss_fff");
-                image.Name = timestamp;
-
-                var transformGroup = new TransformGroup();
-                transformGroup.Children.Add(new ScaleTransform(1, 1));
-                transformGroup.Children.Add(new TranslateTransform(0, 0));
-                image.RenderTransform = transformGroup;
-
-                image.IsHitTestVisible = true;
-                image.Focusable = false;
-
-                inkCanvas.Select(new StrokeCollection());
-                inkCanvas.EditingMode = InkCanvasEditingMode.None;
-
-                image.Loaded += (sender, e) =>
-                {
-                    Dispatcher.BeginInvoke(new Action(() =>
-                    {
-                        CenterAndScaleScreenshot(image);
-                        image.Cursor = Cursors.Hand;
-                    }), DispatcherPriority.Loaded);
-                };
-
-                inkCanvas.Children.Add(image);
-                timeMachine.CommitElementInsertHistory(image);
-                // 插入图片后恢复批注工具，保证可以立即在图片上书写
-                RestoreInkToolAfterMediaInsert();
-
-                // 自动框选（在 CenterAndScaleScreenshot 的 Loaded 优先级任务之后执行，保证框选框与最终位置一致）
-                _ = Dispatcher.BeginInvoke(new Action(() => SelectInsertedElement(image)), DispatcherPriority.Background);
-
+                InsertBoardImageElement(imageSource);
                 ShowNotificationAsync("图片已粘贴到画布");
             }
             catch (Exception ex)
             {
                 ShowNotificationAsync($"粘贴失败: {ex.Message}");
             }
+        }
+
+        private void InsertBoardImageElement(System.Windows.Media.ImageSource imageSource)
+        {
+            // 创建WPF Image控件
+            var image = new Image
+            {
+                Source = imageSource,
+                Stretch = Stretch.Uniform
+            };
+            RenderOptimizationHelper.EnableHighQualityCaching(image);
+
+            string timestamp = "paste_" + DateTime.Now.ToString("yyyyMMdd_HH_mm_ss_fff");
+            image.Name = timestamp;
+
+            var transformGroup = new TransformGroup();
+            transformGroup.Children.Add(new ScaleTransform(1, 1));
+            transformGroup.Children.Add(new TranslateTransform(0, 0));
+            image.RenderTransform = transformGroup;
+
+            image.IsHitTestVisible = true;
+            image.Focusable = false;
+
+            inkCanvas.Select(new StrokeCollection());
+            inkCanvas.EditingMode = InkCanvasEditingMode.None;
+
+            image.Loaded += (sender, e) =>
+            {
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    CenterAndScaleScreenshot(image);
+                    image.Cursor = Cursors.Hand;
+                }), DispatcherPriority.Loaded);
+            };
+
+            inkCanvas.Children.Add(image);
+            timeMachine.CommitElementInsertHistory(image);
+            // 插入图片后恢复批注工具，保证可以立即在图片上书写
+            RestoreInkToolAfterMediaInsert();
+
+            // 自动框选（在 CenterAndScaleScreenshot 的 Loaded 优先级任务之后执行，保证框选框与最终位置一致）
+            _ = Dispatcher.BeginInvoke(new Action(() => SelectInsertedElement(image)), DispatcherPriority.Background);
         }
 
         private async Task InsertImageSourceToBoard(System.Windows.Media.ImageSource imageSource)

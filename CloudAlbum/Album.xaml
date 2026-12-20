@@ -1,0 +1,72 @@
+﻿<UserControl x:Class="CloudAlbum.Album"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  Width="348" HorizontalAlignment="Right" VerticalAlignment="Stretch" Margin="8,12,12,90"
+  Foreground="#19334B" FontSize="15" FontFamily="Microsoft YaHei UI">
+  <UserControl.Resources>
+    <Style TargetType="Button">
+      <Setter Property="MinHeight" Value="42"/>
+      <Setter Property="Padding" Value="10,4"/>
+      <Setter Property="Margin" Value="3"/>
+      <Setter Property="Foreground" Value="#19334B"/>
+      <Setter Property="Background" Value="#E7EFF5"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border Name="Box" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+              <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="Opacity" Value=".82"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="Box" Property="Opacity" Value=".58"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Box" Property="Opacity" Value=".45"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </UserControl.Resources>
+  <Border Background="#FAFCFE" BorderBrush="#C3D3E0" BorderThickness="1" CornerRadius="15" Padding="13">
+    <DockPanel>
+      <DockPanel DockPanel.Dock="Top">
+        <Button DockPanel.Dock="Right" Content="收起" Click="HidePanel"/>
+        <Button DockPanel.Dock="Right" Content="设置" Click="Settings"/>
+        <TextBlock Text="云相册" VerticalAlignment="Center" FontSize="22" FontWeight="Bold" Margin="5,0"/>
+      </DockPanel>
+      <TextBlock x:Name="Status" DockPanel.Dock="Bottom" TextWrapping="Wrap" Foreground="#40627D" Margin="5,9,5,2" FontSize="13"/>
+      <ScrollViewer x:Name="Setup" VerticalScrollBarVisibility="Auto" PanningMode="VerticalOnly">
+        <StackPanel Margin="4,18">
+          <TextBlock Text="本地同步文件夹" FontSize="17" FontWeight="SemiBold"/>
+          <TextBlock Text="选择这台电脑上已由 Seafile 同步的相册，也可以选择普通图片文件夹。" TextWrapping="Wrap" Margin="0,8,0,10"/>
+          <Button Content="选择文件夹" Click="Pick" Background="#116C69" Foreground="White"/>
+          <Separator Margin="0,20"/>
+          <TextBlock Text="Seafile 直连" FontSize="17" FontWeight="SemiBold"/>
+          <TextBlock Text="服务器地址（推荐 HTTPS，也支持 HTTP）" Margin="0,12,0,4"/>
+          <TextBox x:Name="Location" Padding="7" MinHeight="38"/>
+          <TextBlock Text="只读资料库令牌" Margin="0,10,0,4"/>
+          <PasswordBox x:Name="Secret" Padding="7" MinHeight="38"/>
+          <CheckBox x:Name="Remember" Content="记住连接，下次打开相册时自动连接" Margin="0,12,0,0" VerticalContentAlignment="Center" MinHeight="34"/>
+          <Button Content="测试并连接" Click="Connect" Margin="0,12,0,6" Background="#116C69" Foreground="White"/>
+          <TextBlock Text="记住的令牌由当前 Windows 账户加密保存。共用账号请勿勾选。HTTP 传输未加密。" TextWrapping="Wrap" Foreground="#49697E" FontSize="13"/>
+          <Button Content="断开、忘记连接并清空缓存" Click="Disconnect" Margin="0,14,0,0"/>
+        </StackPanel>
+      </ScrollViewer>
+      <DockPanel x:Name="Browse" Visibility="Collapsed">
+        <DockPanel DockPanel.Dock="Top" Margin="0,8,0,4">
+          <Button Content="返回" Click="Up" x:Name="Back"/>
+          <Button DockPanel.Dock="Right" Content="刷新" Click="Refresh"/>
+          <TextBlock x:Name="Folder" VerticalAlignment="Center" Margin="5,0" TextTrimming="CharacterEllipsis"/>
+        </DockPanel>
+        <CheckBox x:Name="NewPage" DockPanel.Dock="Top" Content="插入到新白板页" Padding="5" Margin="6,4,0,8" VerticalContentAlignment="Center"/>
+        <UniformGrid DockPanel.Dock="Bottom" Columns="3">
+          <Button x:Name="Prev" Content="上一页" Click="Previous"/>
+          <TextBlock x:Name="Page" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+          <Button x:Name="Next" Content="下一页" Click="Following"/>
+        </UniformGrid>
+        <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" PanningMode="VerticalOnly" HorizontalScrollBarVisibility="Disabled">
+          <WrapPanel x:Name="Cards"/>
+        </ScrollViewer>
+      </DockPanel>
+    </DockPanel>
+  </Border>
+</UserControl>

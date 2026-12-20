@@ -16,27 +16,17 @@ namespace Ink_Canvas.Helpers
     internal class AutoUpdateHelper
     {
         /// <summary>
-        /// 程序集版本是四段（末段固定为 0），而版本号命名是三段（年份 + 月份 + 当月第几个版本）。
-        /// 比较前统一归一化为三段，避免末段 0 影响比较结果。
+        /// 第四段区分基于同一个上游版本的不同定制版。
         /// </summary>
-        private static Version NormalizeToThreeParts(Version version)
+        private static Version NormalizeVersion(Version version)
         {
             if (version == null) return null;
-            return new Version(version.Major, version.Minor, Math.Max(version.Build, 0));
+            return new Version(version.Major, version.Minor, Math.Max(version.Build, 0), Math.Max(version.Revision, 0));
         }
 
-        /// <summary>
-        /// 供界面展示的版本号（三段式，如 26.9.1）。
-        /// </summary>
         public static string GetDisplayVersion()
         {
-            return GetDisplayVersion(Assembly.GetExecutingAssembly().GetName().Version);
-        }
-
-        private static string GetDisplayVersion(Version version)
-        {
-            if (version == null) return "0.0.0";
-            return string.Format("{0}.{1}.{2}", version.Major, version.Minor, Math.Max(version.Build, 0));
+            return NormalizeVersion(Assembly.GetExecutingAssembly().GetName().Version).ToString(4);
         }
 
         /// <summary>
@@ -49,10 +39,13 @@ namespace Ink_Canvas.Helpers
             return rawVersion.Trim().Trim('\uFEFF').TrimStart('v', 'V').Trim();
         }
 
-        // 版本文件三源，按优先级自上而下：自建代理 → jsDelivr → GitHub Raw
-        private const string VersionFileSelfProxy = "https://gh.muqiu.eu.org/gh/raw/muqiu-pika/Ink-Canvas-Ultra/master/AutomaticUpdateVersionControl.txt";
-        private const string VersionFileJsDelivr = "https://cdn.jsdelivr.net/gh/muqiu-pika/Ink-Canvas-Ultra@master/AutomaticUpdateVersionControl.txt";
-        private const string VersionFileGitHubRaw = "https://raw.githubusercontent.com/muqiu-pika/Ink-Canvas-Ultra/master/AutomaticUpdateVersionControl.txt";
+        // 仅在正式发布后才提供更新，避免分支上尚未构建的代码触发下载。
+        private const string Releases = "https://github.com/zemist/Ink-Canvas-Ultra/releases";
+        public const string ManualDownloadPageUrl = Releases + "/latest";
+        public const string VersionUrl = ManualDownloadPageUrl + "/download/AutomaticUpdateVersionControl.txt";
+
+        internal static string SetupUrl(string version) =>
+            $"{Releases}/download/custom-{version}/Ink.Canvas.Ultra.V{version}.Setup.exe";
 
         public static string GetEffectiveProxy()
         {
@@ -68,17 +61,6 @@ namespace Ink_Canvas.Helpers
             }
             catch { }
             return string.Empty;
-        }
-
-        /// <summary>构造版本文件候选源（按优先级）。proxy 只作用于最后的 GitHub RAW 源。</summary>
-        private static string[] BuildVersionSources(string proxy)
-        {
-            return new[]
-            {
-                VersionFileSelfProxy,
-                VersionFileJsDelivr,
-                MultiSourceDownloader.WithProxy(VersionFileGitHubRaw, proxy)
-            };
         }
 
         public static async Task<string> CheckForUpdates(string proxy = null)
@@ -121,11 +103,9 @@ namespace Ink_Canvas.Helpers
                 // 兜底：调用方没传代理时，仍然沿用设置里的代理，避免漏掉某个入口
                 if (string.IsNullOrWhiteSpace(proxy)) proxy = GetEffectiveProxy();
 
-                Version local = NormalizeToThreeParts(Assembly.GetExecutingAssembly().GetName().Version);
+                Version local = NormalizeVersion(Assembly.GetExecutingAssembly().GetName().Version);
 
-                // 三源顺序尝试：自建代理 → jsDelivr → GitHub RAW（可带代理前缀）。
-                // 每个源首字节 10 秒、整体 15 秒，超时自动换下一个源。
-                var fetched = await MultiSourceDownloader.DownloadTextAsync(BuildVersionSources(proxy));
+                var fetched = await MultiSourceDownloader.DownloadTextAsync(new[] { MultiSourceDownloader.WithProxy(VersionUrl, proxy) });
                 string remoteVersion = fetched.Success ? SanitizeRemoteVersion(fetched.Content) : null;
 
                 // 所有源都拿不到 → 网络异常（而非"无更新"）
@@ -138,13 +118,13 @@ namespace Ink_Canvas.Helpers
                 LogHelper.WriteLogToFile($"AutoUpdate | 版本检测成功，使用源：{fetched.UsedUrl}", LogHelper.LogType.Info);
 
                 Version remote;
-                if (!Version.TryParse(remoteVersion, out remote))
+                if (!Version.TryParse(remoteVersion, out remote) || remote.Revision < 1 || remote.ToString() != remoteVersion)
                 {
                     LogHelper.WriteLogToFile($"AutoUpdate | 远端版本号无法解析：{remoteVersion}", LogHelper.LogType.Error);
                     result.IsNetworkError = true;
                     return result;
                 }
-                remote = NormalizeToThreeParts(remote);
+                remote = NormalizeVersion(remote);
 
                 // 必须按 Version（逐段数值）比较，不能按字符串比较：
                 // 字符串比较下 "26.9.1" < "8.0.2"，会把新版本误判成旧版本。
@@ -187,10 +167,7 @@ namespace Ink_Canvas.Helpers
             return result.Success ? result.Content : null;
         }
 
-        private static string updatesFolderPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Ink Canvas Ultra", "AutoUpdate");
-
-        /// <summary>手动下载页（自动更新连续失败时提示用户去这里自取）</summary>
-        public const string ManualDownloadPageUrl = "https://github.com/muqiu-pika/Ink-Canvas-Ultra/releases/latest";
+        private static string updatesFolderPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Ink Canvas Ultra", "CustomAutoUpdate");
 
         // ===== 安装目录判定（便携版就地更新的关键） =====
         // Inno 安装包的 AppId（见 Ink Canvas Ultra-AnyCPU.iss），_is1 后缀由 Inno 自动追加。
@@ -309,18 +286,12 @@ namespace Ink_Canvas.Helpers
                     if (fs.ReadByte() != 0x4D || fs.ReadByte() != 0x5A) return "不是有效的可执行文件（缺少 MZ 头）";
                 }
 
-                // 有版本资源时顺带核对版本号（旧安装包未设 VersionInfoVersion，FileVersion 为空 → 跳过，兼容历史版本）
-                try
-                {
-                    var vi = FileVersionInfo.GetVersionInfo(path);
-                    var actual = NormalizeToThreeParts(ParseVersionLoose(vi?.FileVersion));
-                    var expected = NormalizeToThreeParts(ParseVersionLoose(expectedVersion));
-                    if (actual != null && expected != null && actual != expected)
-                    {
-                        return $"安装包版本不匹配（安装包 {vi.FileVersion}，期望 {expectedVersion}）";
-                    }
-                }
-                catch { }
+                // 定制安装包必须带完整的四段版本号。
+                var vi = FileVersionInfo.GetVersionInfo(path);
+                var actual = ParseVersionLoose(vi?.FileVersion);
+                var expected = ParseVersionLoose(expectedVersion);
+                if (actual == null || expected == null || actual.Revision < 1 || actual != expected)
+                    return $"安装包版本不匹配（安装包 {vi?.FileVersion}，期望 {expectedVersion}）";
 
                 return null;
             }
@@ -383,7 +354,7 @@ namespace Ink_Canvas.Helpers
             {
                 if (!Directory.Exists(updatesFolderPath)) return gaveUp;
 
-                Version local = NormalizeToThreeParts(Assembly.GetExecutingAssembly().GetName().Version);
+                Version local = NormalizeVersion(Assembly.GetExecutingAssembly().GetName().Version);
 
                 // 1) 已经装上去了：清理该版本的尝试/失败标记与安装包缓存
                 foreach (string file in Directory.GetFiles(updatesFolderPath, "InstallAttemptV*.txt")
@@ -393,7 +364,7 @@ namespace Ink_Canvas.Helpers
                     {
                         string version = ExtractVersionFromMarkerFile(file);
                         Version parsed = ParseVersionLoose(version);
-                        if (parsed == null || (local != null && NormalizeToThreeParts(parsed) <= local))
+                        if (parsed == null || (local != null && NormalizeVersion(parsed) <= local))
                         {
                             // 版本号读不出来，或已经升级到该版本（>= 它）→ 标记与缓存都没用了
                             TryDeleteFileQuietly(file);
@@ -417,7 +388,7 @@ namespace Ink_Canvas.Helpers
                         TryDeleteFileQuietly(file);
                         continue;
                     }
-                    if (local != null && NormalizeToThreeParts(parsed) <= local) continue;   // 已生效（上面已清理）
+                    if (local != null && NormalizeVersion(parsed) <= local) continue;   // 已生效（上面已清理）
 
                     int attempts = 0;
                     try { int.TryParse(File.ReadAllText(file).Trim(), out attempts); } catch { }
@@ -700,15 +671,7 @@ namespace Ink_Canvas.Helpers
                     SaveDownloadStatus(statusFile, false);
                 }
 
-                // 安装包多源：自建代理优先，GitHub Releases 直连兜底（若设置了代理则走代理）。
-                // 安装包没有 jsDelivr 形式 —— jsDelivr 的 /gh/ 只镜像仓库文件，不镜像 release 资产。
-                var sources = new[]
-                {
-                    $"https://gh.muqiu.eu.org/gh/releases/muqiu-pika/Ink-Canvas-Ultra/v{version}/Ink.Canvas.Ultra.V{version}.Setup.exe",
-                    MultiSourceDownloader.WithProxy(
-                        $"https://github.com/muqiu-pika/Ink-Canvas-Ultra/releases/download/v{version}/Ink.Canvas.Ultra.V{version}.Setup.exe",
-                        proxy)
-                };
+                var sources = new[] { MultiSourceDownloader.WithProxy(SetupUrl(version), proxy) };
 
                 SaveDownloadStatus(statusFile, false);
                 var result = await MultiSourceDownloader.DownloadFileAsync(

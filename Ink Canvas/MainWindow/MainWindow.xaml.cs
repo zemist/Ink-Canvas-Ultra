@@ -471,6 +471,20 @@ namespace Ink_Canvas
                     }
                 });
 
+                // 插件仅提供位图，交给白板统一处理页面、缩放、选中与撤销。
+                host.RegisterRouteHandler("board-insert-image", (entryPoint, parameter) =>
+                {
+                    if (currentMode != 1 || !(parameter is Tuple<BitmapSource, bool> request)
+                        || request.Item1 == null) return false;
+                    if (request.Item2)
+                    {
+                        if (WhiteboardTotalCount >= 99) return false;
+                        BtnWhiteBoardAdd_Click(null, EventArgs.Empty);
+                    }
+                    InsertBoardImageElement(request.Item1);
+                    return true;
+                });
+
                 // 内置路由：board-mode → 切换白板/桌面批注模式（参数 "whiteboard" / "desktop"）。
                 // 供插件使用（如文档转照片插件在转换完成后跳转白板）。
                 host.RegisterRouteHandler("board-mode", (entryPoint, parameter) =>

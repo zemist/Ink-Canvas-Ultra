@@ -1,0 +1,9 @@
+﻿{
+  "id": "zemist.cloud-album",
+  "name": "云相册",
+  "version": "0.2.0",
+  "author": "zemist",
+  "description": "从本地同步文件夹或 Seafile 只读资料库向白板插入图片。新建白板页需要配套定制版。",
+  "entryAssembly": "CloudAlbum.dll",
+  "entryClass": "CloudAlbum.AlbumPlugin"
+}

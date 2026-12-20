@@ -1,0 +1,17 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <PlatformTarget>x86</PlatformTarget>
+    <ImportDirectoryBuildTargets>false</ImportDirectoryBuildTargets>
+    <HostDir>../Ink Canvas/bin/$(Configuration)</HostDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Ink Canvas Ultra" HintPath="$(HostDir)/Ink Canvas Ultra.exe" Private="false"/>
+    <Reference Include="Newtonsoft.Json" HintPath="$(HostDir)/Newtonsoft.Json.dll" Private="false"/>
+    <Reference Include="System.Net.Http"/>
+    <Reference Include="System.Security"/>
+    <None Update="plugin.icplugin" CopyToOutputDirectory="PreserveNewest"/>
+  </ItemGroup>
+</Project>
