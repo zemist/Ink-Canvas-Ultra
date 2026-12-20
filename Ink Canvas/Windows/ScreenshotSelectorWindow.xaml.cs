@@ -49,11 +49,11 @@ namespace Ink_Canvas
         public Bitmap CameraImage { get; private set; }
         public System.Windows.Media.Imaging.BitmapSource CameraBitmapSource { get; private set; }
 
-        public ScreenshotSelectorWindow()
+        public ScreenshotSelectorWindow(Screen screen)
         {
             InitializeComponent();
 
-            SetupFullScreenOverlay();
+            Loaded += (sender, args) => CanvasDisplay.MaximizeOn(this, screen);
 
             InitializeFreehandMode();
 
@@ -451,29 +451,6 @@ namespace Ink_Canvas
             }
         }
 
-        private void SetupFullScreenOverlay()
-        {
-            var virtualScreen = SystemInformation.VirtualScreen;
-
-            // 转换为WPF坐标系统
-            var dpiScale = GetDpiScale();
-
-            Left = virtualScreen.Left / dpiScale;
-            Top = virtualScreen.Top / dpiScale;
-            Width = virtualScreen.Width / dpiScale;
-            Height = virtualScreen.Height / dpiScale;
-        }
-
-        private double GetDpiScale()
-        {
-            var source = PresentationSource.FromVisual(this);
-            if (source?.CompositionTarget != null)
-            {
-                return source.CompositionTarget.TransformToDevice.M11;
-            }
-            return 1.0; // 默认DPI
-        }
-
         private void Window_KeyDown(object sender, KeyEventArgs e)
         {
             if (e.Key == Key.Escape)
@@ -845,22 +822,14 @@ namespace Ink_Canvas
                         // 优化路径：移除重复点和过于接近的点，提高路径质量
                         var optimizedPath = OptimizePath(pathPoints);
 
-                        SelectedPath = optimizedPath;
+                        // 关闭选区窗口前转换为屏幕像素，避免套用主窗口的 DPI。
+                        SelectedPath = optimizedPath.ConvertAll(PointToScreen);
 
                         var bounds = CalculatePathBounds(optimizedPath);
 
                         if (bounds.Width >= 0 && bounds.Height >= 0)
                         {
-                            var dpiScale = GetDpiScale();
-                            var virtualScreen = SystemInformation.VirtualScreen;
-
-                            // 使用四舍五入而不是截断，减少精度丢失
-                            int screenX = (int)Math.Round((bounds.X * dpiScale) + virtualScreen.Left);
-                            int screenY = (int)Math.Round((bounds.Y * dpiScale) + virtualScreen.Top);
-                            int screenWidth = (int)Math.Round(bounds.Width * dpiScale);
-                            int screenHeight = (int)Math.Round(bounds.Height * dpiScale);
-
-                            SelectedArea = new DrawingRectangle(screenX, screenY, screenWidth, screenHeight);
+                            SelectedArea = CanvasDisplay.ToScreenPixels(this, bounds);
                             DialogResult = true;
                             Close();
                             return;
@@ -1134,17 +1103,7 @@ namespace Ink_Canvas
 
             if (_isAdjusting)
             {
-                // 转换为屏幕坐标，考虑DPI缩放
-                var dpiScale = GetDpiScale();
-                var virtualScreen = SystemInformation.VirtualScreen;
-
-                // 计算实际屏幕坐标 - 使用四舍五入而不是截断，减少精度丢失
-                int screenX = (int)Math.Round((_currentSelection.X * dpiScale) + virtualScreen.Left);
-                int screenY = (int)Math.Round((_currentSelection.Y * dpiScale) + virtualScreen.Top);
-                int screenWidth = (int)Math.Round(_currentSelection.Width * dpiScale);
-                int screenHeight = (int)Math.Round(_currentSelection.Height * dpiScale);
-
-                SelectedArea = new DrawingRectangle(screenX, screenY, screenWidth, screenHeight);
+                SelectedArea = CanvasDisplay.ToScreenPixels(this, _currentSelection);
                 DialogResult = true;
             }
             Close();
@@ -1310,9 +1269,7 @@ namespace Ink_Canvas
         {
             try
             {
-                var virtualScreen = SystemInformation.VirtualScreen;
-
-                SelectedArea = new DrawingRectangle(virtualScreen.X, virtualScreen.Y, virtualScreen.Width, virtualScreen.Height);
+                SelectedArea = CanvasDisplay.Current(this).Bounds;
                 SelectedPath = null; // 全屏截图不需要路径
 
                 DialogResult = true;

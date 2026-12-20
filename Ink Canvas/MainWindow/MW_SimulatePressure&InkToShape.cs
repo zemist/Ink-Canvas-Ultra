@@ -801,8 +801,8 @@ namespace Ink_Canvas
         {
             double baseWidth = 1920.0;
             double baseHeight = 1080.0;
-            double screenWidth = SystemParameters.PrimaryScreenWidth;
-            double screenHeight = SystemParameters.PrimaryScreenHeight;
+            double screenWidth = ActualWidth;
+            double screenHeight = ActualHeight;
             double scaleW = screenWidth / baseWidth;
             double scaleH = screenHeight / baseHeight;
             return (scaleW + scaleH) / 2.0;

@@ -9,7 +9,6 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
-using System.Windows.Interop;
 using System.Windows.Media.Imaging;
 using iNKORE.UI.WPF.Modern;
 using System.Threading;
@@ -1577,19 +1576,8 @@ namespace Ink_Canvas
                 }
                 isViewboxFloatingBarMarginAnimationRunning = true;
 
-                double dpiScaleX = 1, dpiScaleY = 1;
-                PresentationSource source = PresentationSource.FromVisual(this);
-                if (source != null)
-                {
-                    dpiScaleX = source.CompositionTarget.TransformToDevice.M11;
-                    dpiScaleY = source.CompositionTarget.TransformToDevice.M22;
-                }
-                IntPtr windowHandle = new WindowInteropHelper(this).Handle;
-                System.Windows.Forms.Screen screen = System.Windows.Forms.Screen.FromHandle(windowHandle);
-
-                // 使用屏幕Bounds而不是WorkingArea，与community-beta版本一致
-                double screenWidth = screen.Bounds.Width / dpiScaleX;
-                double screenHeight = screen.Bounds.Height / dpiScaleY;
+                double screenWidth = ActualWidth;
+                double screenHeight = ActualHeight;
 
                 double baseWidth = ViewboxFloatingBar.ActualWidth;
 
@@ -1647,7 +1635,9 @@ namespace Ink_Canvas
                 {
                     if (!isPPT && pointDesktop.X >= 0 && pointDesktop.Y >= 0)
                     {
-                        target = pointDesktop;
+                        // 只限制本次显示位置，切回大屏时仍保留原锁定位置。
+                        target = new Point(Math.Min(pointDesktop.X, Math.Max(0, screenWidth - floatingBarWidth)),
+                                           Math.Min(pointDesktop.Y, Math.Max(0, screenHeight - floatingBarHeight)));
                     }
                 }
 
@@ -1656,7 +1646,7 @@ namespace Ink_Canvas
                 Thickness fromMargin;
                 if (ViewboxFloatingBar.Visibility != Visibility.Visible)
                 {
-                    fromMargin = new Thickness(newPos.X, SystemParameters.WorkArea.Height + 100, 0, -20);
+                    fromMargin = new Thickness(newPos.X, screenHeight + 100, 0, -20);
                 }
                 else
                 {
@@ -2288,7 +2278,7 @@ namespace Ink_Canvas
             long ctorMs = _settingsPrebuildWatch.ElapsedMilliseconds;
             // 预构建阶段在屏幕外 + 隐藏任务栏 + 透明渲染，避免启动时出现“窗口弹出后又自动关闭”的闪烁。
             // 用户点击设置时再移动到主窗口居中显示。
-            // 注意：XAML 里声明了 WindowStartupLocation="CenterScreen"，若不改为 Manual，
+            // 注意：XAML 里声明了 WindowStartupLocation="CenterOwner"，若不改为 Manual，
             // Show() 时 WPF 会无视上面设置的 Left/Top 而强制将窗口居中到屏幕，导致启动时仍会闪烁。
             w.WindowStartupLocation = WindowStartupLocation.Manual;
             w.ShowInTaskbar = false;
@@ -2345,8 +2335,7 @@ namespace Ink_Canvas
             {
                 var owner = (w.Owner as Window) ?? Application.Current?.MainWindow;
                 if (owner == null) return;
-                w.Left = owner.Left + (owner.ActualWidth - w.Width) / 2;
-                w.Top = owner.Top + (owner.ActualHeight - w.Height) / 2;
+                Helpers.CanvasDisplay.CenterOn(w, Helpers.CanvasDisplay.Current(owner));
             }
             catch { }
         }

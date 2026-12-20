@@ -7,7 +7,7 @@
         WindowStyle="None" 
         AllowsTransparency="True" 
         Background="Transparent"
-        WindowState="Maximized"
+        ResizeMode="NoResize"
         Topmost="True"
         ShowInTaskbar="False"
         Cursor="Cross"

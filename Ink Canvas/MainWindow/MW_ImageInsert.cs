@@ -194,8 +194,7 @@ namespace Ink_Canvas
 
                 await Task.Delay(200);
 
-                var virtualScreen = SystemInformation.VirtualScreen;
-                var fullScreenArea = new Rectangle(virtualScreen.X, virtualScreen.Y, virtualScreen.Width, virtualScreen.Height);
+                var fullScreenArea = CanvasDisplay.Current(this).Bounds;
 
                 using (var fullScreenBitmap = CaptureScreenArea(fullScreenArea))
                 {
@@ -227,7 +226,7 @@ namespace Ink_Canvas
             {
                 await Application.Current.Dispatcher.InvokeAsync(() =>
                 {
-                    var selectorWindow = new ScreenshotSelectorWindow();
+                    var selectorWindow = new ScreenshotSelectorWindow(CanvasDisplay.Current(this));
                     Helpers.WindowMemoryHelper.ReleaseOnClose(selectorWindow);
                     if (selectorWindow.ShowDialog() == true)
                     {
@@ -639,10 +638,6 @@ namespace Ink_Canvas
                     return bitmap;
                 }
 
-                // 获取DPI缩放比例
-                var dpiScale = GetDpiScale();
-                var virtualScreen = SystemInformation.VirtualScreen;
-
                 var resultBitmap = new Bitmap(bitmap.Width, bitmap.Height, PixelFormat.Format32bppArgb);
 
                 using (var resultGraphics = Graphics.FromImage(resultBitmap))
@@ -655,18 +650,12 @@ namespace Ink_Canvas
 
                     using (var pathGraphics = new GraphicsPath())
                     {
-                        // 转换WPF坐标到GDI+坐标，考虑DPI缩放和屏幕偏移
+                        // 选区和路径均为屏幕物理像素。
                         var points = new PointF[path.Count];
                         for (int i = 0; i < path.Count; i++)
                         {
-                            // 将WPF坐标转换为实际屏幕坐标，然后相对于截图区域计算偏移
-                            // 使用Math.Round减少精度丢失
-                            double screenX = Math.Round(path[i].X * dpiScale) + virtualScreen.Left;
-                            double screenY = Math.Round(path[i].Y * dpiScale) + virtualScreen.Top;
-
-                            // 计算相对于截图区域的坐标
-                            float relativeX = (float)(screenX - area.X);
-                            float relativeY = (float)(screenY - area.Y);
+                            float relativeX = (float)(path[i].X - area.X);
+                            float relativeY = (float)(path[i].Y - area.Y);
 
                             // 确保坐标在有效范围内
                             relativeX = Math.Max(0, Math.Min(relativeX, bitmap.Width - 1));
@@ -865,17 +854,6 @@ namespace Ink_Canvas
                 LogHelper.WriteLogToFile($"简单转换方法失败: {ex.Message}", LogHelper.LogType.Error);
                 throw;
             }
-        }
-
-        // 获取DPI缩放比例
-        private double GetDpiScale()
-        {
-            var source = PresentationSource.FromVisual(this);
-            if (source?.CompositionTarget != null)
-            {
-                return source.CompositionTarget.TransformToDevice.M11;
-            }
-            return 1.0; // 默认DPI
         }
     }
 }

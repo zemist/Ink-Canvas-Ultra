@@ -38,6 +38,11 @@ namespace Ink_Canvas
             Helpers.PopupWindowLayerHelper.Register(this);
         }
 
+        private void PreferSecondaryDisplay_Click(object sender, RoutedEventArgs e)
+        {
+            (Owner as MainWindow)?.SetDisplayPreference(PreferSecondaryDisplay.IsChecked == true);
+        }
+
         public void PrepareContentBeforeShow()
         {
             if (_contentPrepared)

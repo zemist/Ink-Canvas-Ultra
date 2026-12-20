@@ -41,7 +41,7 @@ namespace Ink_Canvas
 
         private void CaptureAndSaveScreenshot(string savePath, bool isHideNotification)
         {
-            var rc = SystemInformation.VirtualScreen;
+            var rc = Helpers.CanvasDisplay.Current(this).Bounds;
 
             using (var bitmap = new Bitmap(rc.Width, rc.Height, PixelFormat.Format32bppArgb))
             using (var memoryGraphics = Graphics.FromImage(bitmap))
@@ -154,7 +154,7 @@ namespace Ink_Canvas
 
         private Bitmap GetScreenshotBitmap()
         {
-            Rectangle rc = SystemInformation.VirtualScreen;
+            Rectangle rc = Helpers.CanvasDisplay.Current(this).Bounds;
             var bitmap = new Bitmap(rc.Width, rc.Height, PixelFormat.Format32bppArgb);
             using (Graphics memoryGraphics = Graphics.FromImage(bitmap))
             {

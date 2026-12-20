@@ -203,6 +203,7 @@ namespace Ink_Canvas
             // 以下设置 UI 控件填充仅在设置窗口打开时执行
             if (SettingsWindow != null)
             {
+                SettingsWindow.PreferSecondaryDisplay.IsChecked = Settings.Advanced.PreferSecondaryDisplay;
                 try
                 {
                     if (File.Exists(Environment.GetFolderPath(Environment.SpecialFolder.Startup) + "\\Ink Canvas Annotation.lnk"))

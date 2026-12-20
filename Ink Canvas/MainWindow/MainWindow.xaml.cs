@@ -1244,43 +1244,57 @@ namespace Ink_Canvas
             return IntPtr.Zero;
         }
 
-        private bool isDisplayChangeRecoveryScheduled = false;
-
-        /// <summary>
-        /// 显示器分辨率/DPI 变化后的恢复：重新最大化窗口以重建全屏边界，并刷新布局与缩放。
-        /// 延迟到 Background 优先级执行，避免在 WM_DISPLAYCHANGE 处理过程中同步改变窗口状态。
-        /// </summary>
-        private void ScheduleDisplayChangeRecovery()
+        internal void SetDisplayPreference(bool preferSecondary)
         {
-            if (!isLoaded || isDisplayChangeRecoveryScheduled) return;
+            Settings.Advanced.PreferSecondaryDisplay = preferSecondary;
+            SaveSettingsToFile();
+            ApplyDisplayPreference();
+        }
 
-            isDisplayChangeRecoveryScheduled = true;
-            Dispatcher.BeginInvoke(new Action(async () =>
+        private void ApplyDisplayPreference()
+        {
+            if (!isLoaded || Dispatcher.HasShutdownStarted) return;
+            // 截图期间主窗口临时隐藏，等它重新显示再移动，避免打断选区。
+            if (!IsVisible)
             {
-                try
-                {
-                    // 等系统先把显示器拓扑/工作区更新完再重排
-                    await Task.Delay(200);
-                    LogHelper.WriteLogToFile("显示分辨率变化，重建窗口全屏边界", LogHelper.LogType.Info);
+                IsVisibleChanged -= RestoreDisplayWhenVisible;
+                IsVisibleChanged += RestoreDisplayWhenVisible;
+                return;
+            }
+            try
+            {
+                CanvasDisplay.MaximizeOn(this, CanvasDisplay.Target(Settings.Advanced.PreferSecondaryDisplay));
+                UpdateLayout();
+                ApplyScaling();
+                TouchLockFix.ReRegisterTouchWindow(this);
+                if (_settingsWindowInstance?.IsVisible == true && !IsSettingsPrebuilding)
+                    CenterSettingsWindow(_settingsWindowInstance);
+            }
+            catch (Exception ex)
+            {
+                LogHelper.WriteLogToFile("显示器切换失败 | " + ex.Message, LogHelper.LogType.Warning);
+            }
+        }
 
-                    // 最大化状态下 WPF 不会按新分辨率重算窗口边界：Normal → Maximized 强制重排
-                    WindowState = WindowState.Normal;
-                    WindowState = WindowState.Maximized;
-                    UpdateLayout();
+        private void RestoreDisplayWhenVisible(object sender, DependencyPropertyChangedEventArgs e)
+        {
+            if (!IsVisible) return;
+            IsVisibleChanged -= RestoreDisplayWhenVisible;
+            ScheduleDisplayChangeRecovery();
+        }
 
-                    // 重新对齐浮动栏边距与整体缩放，避免按钮停留在旧屏幕坐标
-                    try { ApplyScaling(); } catch { }
-                    try { TouchLockFix.ReRegisterTouchWindow(this); } catch { }
-                }
-                catch (Exception ex)
-                {
-                    LogHelper.WriteLogToFile("显示分辨率变化恢复失败 | " + ex.Message, LogHelper.LogType.Warning);
-                }
-                finally
-                {
-                    isDisplayChangeRecoveryScheduled = false;
-                }
-            }), System.Windows.Threading.DispatcherPriority.Background);
+        // HDMI 插拔可能连续触发多次通知，等最后一次变更稳定后再读取屏幕列表。
+        private int displayChangeVersion;
+
+        private async void ScheduleDisplayChangeRecovery()
+        {
+            if (!isLoaded) return;
+            int version = ++displayChangeVersion;
+            await Task.Delay(300);
+            await Dispatcher.InvokeAsync(() =>
+            {
+                if (version == displayChangeVersion) ApplyDisplayPreference();
+            });
         }
 
         private void ScheduleInputDeviceRecovery()
@@ -1616,6 +1630,10 @@ namespace Ink_Canvas
             catch { }
 
             isLoaded = true;
+            if (Settings.Advanced.PreferSecondaryDisplay)
+                ApplyDisplayPreference();
+            DpiChanged += (s, args) => Dispatcher.BeginInvoke(new Action(ApplyScaling),
+                System.Windows.Threading.DispatcherPriority.Loaded);
             StartSingleInstanceCommandServer();
             RegisterGlobalHotkeys();
             // 窗口句柄此时才可用，真正注册内置（含插件已改写的）快捷键

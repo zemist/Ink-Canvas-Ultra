@@ -385,6 +385,9 @@ namespace Ink_Canvas
 
     public class Advanced
     {
+        [JsonProperty("preferSecondaryDisplay")]
+        public bool PreferSecondaryDisplay { get; set; }
+
         [JsonProperty("isSpecialScreen")]
         public bool IsSpecialScreen { get; set; } = false;
 

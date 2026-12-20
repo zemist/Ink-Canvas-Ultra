@@ -18,7 +18,7 @@
     ui:ThemeManager.RequestedTheme="Light"
     ui:WindowHelper.SystemBackdropType="Mica"
     ui:WindowHelper.UseModernWindowStyle="False"
-    WindowStartupLocation="CenterScreen"
+    WindowStartupLocation="CenterOwner"
     mc:Ignorable="d">
     <Border
         Margin="10"
@@ -3219,6 +3219,13 @@
                             </GroupBox.Header>
 
                             <ikw:SimpleStackPanel Spacing="5">
+
+                                <CheckBox x:Name="PreferSecondaryDisplay"
+                                          Content="扩展屏幕时，优先在副屏显示画板"
+                                          Click="PreferSecondaryDisplay_Click" />
+                                <TextBlock Foreground="{DynamicResource SettingsPageAnnotationForeground}"
+                                           Text="断开副屏后画板回到主屏，重新连接后自动切回。截图只截取画板所在屏幕。"
+                                           TextWrapping="Wrap" />
 
                                 <TextBlock
 
