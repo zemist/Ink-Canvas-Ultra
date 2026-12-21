@@ -243,12 +243,39 @@ namespace Ink_Canvas
             ToCommitStrokeManipulationHistoryAfterMouseUp();
         }
 
+        // 所有调用者传入画布坐标系的增量。WPF 在 RenderTransform 之后才叠加
+        // 布局偏移和变换原点，所以在已有变换后追加 T(offset) * delta * T(-offset)。
+        private static Matrix ToElementDelta(FrameworkElement element, Matrix delta)
+        {
+            if (delta.M11 == 1 && delta.M22 == 1 && delta.M12 == 0 && delta.M21 == 0)
+                return delta;
+
+            var offset = VisualTreeHelper.GetOffset(element);
+            if (!element.IsArrangeValid)
+            {
+                double left = InkCanvas.GetLeft(element), top = InkCanvas.GetTop(element);
+                if (!double.IsNaN(left)) offset.X = left + element.Margin.Left;
+                if (!double.IsNaN(top)) offset.Y = top + element.Margin.Top;
+            }
+            var origin = element.RenderTransformOrigin;
+            double x = offset.X + origin.X * element.RenderSize.Width;
+            double y = offset.Y + origin.Y * element.RenderSize.Height;
+            delta.TranslatePrepend(x, y);
+            delta.Translate(-x, -y);
+            return delta;
+        }
+
         private void ApplyElementMatrixTransform(UIElement element, Matrix matrix)
         {
-            FrameworkElement frameworkElement = element as FrameworkElement;
-            if (!(frameworkElement.RenderTransform is TransformGroup transformGroup))
+            if (!(element is FrameworkElement frameworkElement)) return;
+            matrix = ToElementDelta(frameworkElement, matrix);
+            var existing = frameworkElement.RenderTransform;
+            var transformGroup = existing as TransformGroup;
+            if (transformGroup == null || transformGroup.IsFrozen)
             {
                 transformGroup = new TransformGroup();
+                if (existing != null && !existing.Value.IsIdentity)
+                    transformGroup.Children.Add(new MatrixTransform(existing.Value));
                 frameworkElement.RenderTransform = transformGroup;
             }
 
@@ -1125,12 +1152,10 @@ namespace Ink_Canvas
 
             double scaleX = newBounds.Width / currentBounds.Width;
             double scaleY = newBounds.Height / currentBounds.Height;
-            double translateX = newBounds.X - currentBounds.X;
-            double translateY = newBounds.Y - currentBounds.Y;
-
-            var matrix = new Matrix();
-            matrix.Translate(translateX, translateY);
-            matrix.ScaleAt(scaleX, scaleY, currentBounds.X + currentBounds.Width / 2, currentBounds.Y + currentBounds.Height / 2);
+            // 从当前左上角映射到目标左上角，使拖动边框时对边固定。
+            var matrix = new Matrix(scaleX, 0, 0, scaleY,
+                newBounds.Left - scaleX * currentBounds.Left,
+                newBounds.Top - scaleY * currentBounds.Top);
 
             if (BeginSelectionPreviewForGesture())
             {
@@ -1308,19 +1333,7 @@ namespace Ink_Canvas
                         : InkCanvasElementsHelper.GetSelectedElements(inkCanvas);
                     foreach (UIElement element in elements)
                     {
-                        // 为每个元素创建独立矩阵，将画布坐标系的变换中心转换为元素本地坐标
-                        double left = InkCanvas.GetLeft(element);
-                        double top = InkCanvas.GetTop(element);
-                        if (double.IsNaN(left)) left = 0;
-                        if (double.IsNaN(top)) top = 0;
-                        Matrix elementMatrix = new Matrix();
-                        elementMatrix.ScaleAt(scale.X, scale.Y, center.X - left, center.Y - top);
-                        if (Settings.Gesture.IsEnableTwoFingerRotationOnSelection)
-                        {
-                            elementMatrix.RotateAt(rotate, center.X - left, center.Y - top);
-                        }
-                        elementMatrix.Translate(trans.X, trans.Y);
-                        ApplyElementMatrixTransform(element, elementMatrix);
+                        ApplyElementMatrixTransform(element, m);
                     }
 
                     UpdateBorderStrokeSelectionControlLocation();

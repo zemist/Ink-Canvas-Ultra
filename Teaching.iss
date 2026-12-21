@@ -2,7 +2,7 @@
 ; SEE THE DOCUMENTATION FOR DETAILS ON CREATING INNO SETUP SCRIPT FILES!
 
 #define MyAppName "Ink Canvas Ultra"
-#define MyAppVersion "26.12.1.1"
+#define MyAppVersion "26.12.1.3"
 #define MyAppPublisher "zemist (Ink Canvas Ultra custom build)"
 #define MyAppURL "https://github.com/zemist/Ink-Canvas-Ultra"
 #define MyAppExeName "Ink Canvas Ultra.exe"
@@ -120,7 +120,7 @@ begin
   if CurStep = ssInstall then
   begin
     Backup := ExpandConstant('{localappdata}\Ink Canvas Ultra\SetupBackup\') +
-      GetDateTimeString('yyyymmdd-hhnnss-zzz', '', '') + '\';
+      GetDateTimeString('yyyymmdd-hhnnss-zzz', '-', '-') + '\';
     BackupIfPresent(ExpandConstant('{userappdata}\Ink Canvas\Settings.json'), Backup + 'Settings.json');
     BackupIfPresent(ExpandConstant('{app}\Settings.json'), Backup + 'LegacySettings.json');
     BackupIfPresent(ExpandConstant('{app}\Plugins\plugins.json'), Backup + 'plugins.json');

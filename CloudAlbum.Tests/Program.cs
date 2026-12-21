@@ -8,6 +8,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using System.Windows.Media.Imaging;
+using System.Windows.Media;
 using System.Reflection;
 using System.Linq;
 using Ink_Canvas.Plugins;
@@ -58,6 +59,51 @@ class Tests
     {
         for (int i=0;i<300 && !condition();i++) { Pump(); Thread.Sleep(10); }
         Pump();
+    }
+
+    static void CheckPictureAlignment(InkCanvas canvas)
+    {
+        var image = (Image)canvas.Children[0];
+        var convert = typeof(Ink_Canvas.MainWindow).GetMethod("ToElementDelta",
+            BindingFlags.NonPublic | BindingFlags.Static);
+        image.Width = 360;
+        image.Height = 480;
+        InkCanvas.SetLeft(image, 310);
+        InkCanvas.SetTop(image, 95);
+        foreach (var origin in new[] { new Point(), new Point(.5,.5) })
+        {
+            image.RenderTransformOrigin = origin;
+            image.RenderTransform = new MatrixTransform(Matrix.Identity);
+            canvas.UpdateLayout();
+            var corners = new[] { new Point(), new Point(360,0), new Point(0,480), new Point(360,480) };
+            var expected = corners.Select(p => image.TranslatePoint(p,canvas)).ToArray();
+            var pivot = expected[3];
+            for (int step=0; step<24; step++)
+            {
+                var delta = Matrix.Identity;
+                if (step < 20)
+                {
+                    delta.ScaleAt(.975,.975,pivot.X,pivot.Y);
+                    delta.RotateAt(-.5,pivot.X,pivot.Y);
+                }
+                else if (step == 20) delta.Translate(50,-12);
+                else if (step == 21) delta.ScaleAt(-1,1,450,300);
+                else if (step == 22) delta.ScaleAt(1.2,.85,150,280);
+                else delta.RotateAt(90,400,300);
+                var local = (Matrix)convert.Invoke(null,new object[]{image,delta});
+                var combined = image.RenderTransform.Value;
+                combined.Append(local);
+                image.RenderTransform = new MatrixTransform(combined);
+                canvas.UpdateLayout();
+                for (int i=0; i<corners.Length; i++)
+                {
+                    expected[i] = delta.Transform(expected[i]);
+                    var actual = image.TranslatePoint(corners[i],canvas);
+                    if ((actual-expected[i]).Length > .01) throw new Exception($"Step {step} corner {i}: {actual} vs {expected[i]}");
+                }
+            }
+            Check(true, "picture and selection corners aligned, origin " + origin);
+        }
     }
 
     [STAThread]
@@ -138,6 +184,7 @@ class Tests
             first.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Wait(()=>changes==1);
             Check(changes==1 && canvas.Children.Count==1 && !album.IsVisible,"insert and undo registration");
+            CheckPictureAlignment(canvas);
             host.SetPluginEnabled("zemist.cloud-album",false);
             Check(bar.Children.Count==0 && root.Children.Count==2,"unload");
             bool routed = false;

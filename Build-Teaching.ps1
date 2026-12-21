@@ -39,6 +39,7 @@ $icons = New-Item -ItemType Directory "$stage\Resources\Icons"
 Copy-Item "$base\Resources\Icons\file-*.ico" $icons
 Copy-Item LICENSE $stage
 Copy-Item CloudAlbum\README.md "$stage\CloudAlbum.txt"
+& "$PSScriptRoot\Test-TeachingInstaller.ps1" -PayloadDir $stage.FullName -Compiler $Compiler
 & $Compiler "/DPayloadDir=$($stage.FullName)" 'Teaching.iss'
 if ($LASTEXITCODE) { throw 'ISCC failed' }
 $setup = Get-Item "dist\Ink.Canvas.Ultra.V$version.Setup.exe"

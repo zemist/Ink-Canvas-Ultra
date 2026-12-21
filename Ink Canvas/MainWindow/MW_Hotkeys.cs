@@ -386,13 +386,7 @@ namespace Ink_Canvas
 
                 foreach (UIElement element in elements)
                 {
-                    double left = InkCanvas.GetLeft(element);
-                    double top = InkCanvas.GetTop(element);
-                    if (double.IsNaN(left)) left = 0;
-                    if (double.IsNaN(top)) top = 0;
-                    Matrix elementMatrix = new Matrix();
-                    elementMatrix.ScaleAt(scale, scale, center.X - left, center.Y - top);
-                    ApplyElementMatrixTransform(element, elementMatrix);
+                    ApplyElementMatrixTransform(element, m);
                 }
 
                 foreach (Stroke stroke in inkCanvas.Strokes)
